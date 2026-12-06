@@ -8,9 +8,7 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.os.Build;
-import android.util.Log;
 import android.view.Display;
-
 
 import org.jetbrains.annotations.Nullable;
 
@@ -163,14 +161,12 @@ public class CustomContextWrapper extends ContextWrapper {
 
     @Override
     public File getObbDir() {
-        Log.i("f", "2");
-        return null;
-//        return this.appContext.getObbDir();
+        return this.gameContext.getObbDir();
     }
 
     @Override
     public File[] getObbDirs() {
-        return this.fusionContext.getObbDirs();
+        return this.gameContext.getObbDirs();
     }
 
     private static final class GameApplication extends Application {
