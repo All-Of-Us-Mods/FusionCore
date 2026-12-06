@@ -156,11 +156,21 @@ public class Utilities {
                 new File(Environment.getExternalStorageDirectory(), "Android/obb"),
                 gameInfo.packageName
         );
-        File[] obbFiles = obbDirectory.listFiles(file ->
-                file.isFile()
-                        && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".obb")
-                        && (file.getName().startsWith("main.") || file.getName().startsWith("patch."))
-        );
+        File[] obbFiles = null;
+        if (obbDirectory.isDirectory()) {
+            obbFiles = obbDirectory.listFiles(file ->
+                    file.isFile()
+                            && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".obb")
+                            && (file.getName().startsWith("main.") || file.getName().startsWith("patch."))
+            );
+            if (obbFiles == null) {
+                Log.e(TAG, "OBB directory exists but cannot be listed: " + obbDirectory.getAbsolutePath());
+                return false;
+            }
+        } else {
+            Log.i(TAG, "No OBB directory found for " + gameInfo.packageName + ": "
+                    + obbDirectory.getAbsolutePath());
+        }
         if (obbFiles != null) {
             List<File> orderedObbFiles = new ArrayList<>();
             Collections.addAll(orderedObbFiles, obbFiles);
@@ -168,9 +178,6 @@ public class Utilities {
                     .comparingInt((File file) -> file.getName().startsWith("main.") ? 0 : 1)
                     .thenComparing(File::getName));
             archives.addAll(orderedObbFiles);
-        } else {
-            Log.i(TAG, "No readable OBB directory found for " + gameInfo.packageName + ": "
-                    + obbDirectory.getAbsolutePath());
         }
 
         StringBuilder fingerprint = new StringBuilder("fusion-assets-v2\n");
