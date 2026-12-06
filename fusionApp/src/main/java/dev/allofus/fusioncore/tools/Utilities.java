@@ -231,7 +231,7 @@ public class Utilities {
                         Log.w(TAG, "Skipping archive entry outside output directory: " + name);
                         continue;
                     }
-                    if (target.isFile() && target.length() == entry.getSize()) continue;
+                    if (!isObb && target.isFile() && target.length() == entry.getSize()) continue;
 
                     File parent = target.getParentFile();
                     if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
