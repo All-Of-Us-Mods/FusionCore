@@ -12,12 +12,15 @@ import androidx.annotation.Nullable;
 
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -86,44 +89,44 @@ public class Utilities {
             throw new IOException("Failed to create output directory: " + outputFolder.getAbsolutePath());
         }
         byte[] buffer = new byte[8192];
-            String outputRoot = outputFolder.getCanonicalPath() + File.separator;
-            ZipEntry ze;
-            while ((ze = zis.getNextEntry()) != null) {
-                String entryName = ze.getName();
-                if (entryName == null || entryName.isEmpty()) {
-                    zis.closeEntry();
-                    continue;
-                }
-
-                File target = new File(outputFolder, entryName);
-                String targetPath = target.getCanonicalPath();
-
-                if (!targetPath.startsWith(outputRoot)) {
-                    throw new IOException("Blocked zip entry outside output folder: " + entryName);
-                }
-
-                if (ze.isDirectory()) {
-                    if (!target.exists() && !target.mkdirs()) {
-                        throw new IOException("Failed to create directory: " + targetPath);
-                    }
-                } else if (keepExistingPrefix != null && entryName.startsWith(keepExistingPrefix) && target.isFile()) {
-                    Log.i(TAG, "Keeping existing " + targetPath);
-                } else {
-                    File parent = target.getParentFile();
-                    if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                        throw new IOException("Failed to create parent directory: " + parent.getAbsolutePath());
-                    }
-
-                    try (FileOutputStream fos = new FileOutputStream(target)) {
-                        int count;
-                        while ((count = zis.read(buffer)) != -1) {
-                            fos.write(buffer, 0, count);
-                        }
-                    }
-                }
-
+        String outputRoot = outputFolder.getCanonicalPath() + File.separator;
+        ZipEntry ze;
+        while ((ze = zis.getNextEntry()) != null) {
+            String entryName = ze.getName();
+            if (entryName == null || entryName.isEmpty()) {
                 zis.closeEntry();
+                continue;
             }
+
+            File target = new File(outputFolder, entryName);
+            String targetPath = target.getCanonicalPath();
+
+            if (!targetPath.startsWith(outputRoot)) {
+                throw new IOException("Blocked zip entry outside output folder: " + entryName);
+            }
+
+            if (ze.isDirectory()) {
+                if (!target.exists() && !target.mkdirs()) {
+                    throw new IOException("Failed to create directory: " + targetPath);
+                }
+            } else if (keepExistingPrefix != null && entryName.startsWith(keepExistingPrefix) && target.isFile()) {
+                Log.i(TAG, "Keeping existing " + targetPath);
+            } else {
+                File parent = target.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    throw new IOException("Failed to create parent directory: " + parent.getAbsolutePath());
+                }
+
+                try (FileOutputStream fos = new FileOutputStream(target)) {
+                    int count;
+                    while ((count = zis.read(buffer)) != -1) {
+                        fos.write(buffer, 0, count);
+                    }
+                }
+            }
+
+            zis.closeEntry();
+        }
     }
     public static void extractZipFromAssets(Context context, String assetName, File outputFolder) {
         extractZipFromAssets(context, assetName, outputFolder, null);
@@ -133,7 +136,7 @@ public class Utilities {
         try {
             try (InputStream is = context.getAssets().open(assetName);
                  ZipInputStream zis = new ZipInputStream(new BufferedInputStream(is))) {
-                  extractZipFromStream(zis, outputFolder, keepExistingPrefix);
+                extractZipFromStream(zis, outputFolder, keepExistingPrefix);
             }
         } catch (IOException e) {
             Log.e(TAG, "Failed to extract " + assetName + " from assets!", e);
@@ -141,17 +144,63 @@ public class Utilities {
     }
 
     public static boolean copyAssets(ApplicationInfo gameInfo, File outputFolder) {
-        File marker = new File(outputFolder, ".fusion_copied");
-        if (marker.isFile()) {
-            return true;
+        List<File> archives = new ArrayList<>();
+        if (gameInfo.sourceDir != null) archives.add(new File(gameInfo.sourceDir));
+        if (gameInfo.splitSourceDirs != null) {
+            for (String split : gameInfo.splitSourceDirs) {
+                if (split != null) archives.add(new File(split));
+            }
         }
 
-        List<String> apks = new ArrayList<>();
-        if (gameInfo.sourceDir != null) apks.add(gameInfo.sourceDir);
-        if (gameInfo.splitSourceDirs != null) Collections.addAll(apks, gameInfo.splitSourceDirs);
+        File obbDirectory = new File(
+                new File(Environment.getExternalStorageDirectory(), "Android/obb"),
+                gameInfo.packageName
+        );
+        File[] obbFiles = obbDirectory.listFiles(file ->
+                file.isFile()
+                        && file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".obb")
+                        && (file.getName().startsWith("main.") || file.getName().startsWith("patch."))
+        );
+        if (obbFiles != null) {
+            List<File> orderedObbFiles = new ArrayList<>();
+            Collections.addAll(orderedObbFiles, obbFiles);
+            orderedObbFiles.sort(Comparator
+                    .comparingInt((File file) -> file.getName().startsWith("main.") ? 0 : 1)
+                    .thenComparing(File::getName));
+            archives.addAll(orderedObbFiles);
+        } else {
+            Log.i(TAG, "No readable OBB directory found for " + gameInfo.packageName + ": "
+                    + obbDirectory.getAbsolutePath());
+        }
+
+        StringBuilder fingerprint = new StringBuilder("fusion-assets-v2\n");
+        for (File archive : archives) {
+            fingerprint.append(archive.getAbsolutePath())
+                    .append('|').append(archive.length())
+                    .append('|').append(archive.lastModified())
+                    .append('\n');
+        }
+        String markerContents = fingerprint.toString();
+        File marker = new File(outputFolder, ".fusion_copied");
+        if (marker.isFile()) {
+            try (FileInputStream in = new FileInputStream(marker)) {
+                byte[] oldMarker = new byte[(int) Math.min(marker.length(), 1024 * 1024)];
+                int count = in.read(oldMarker);
+                if (count == oldMarker.length
+                        && markerContents.equals(new String(oldMarker, 0, count, StandardCharsets.UTF_8))) {
+                    Log.i(TAG, "Unity assets already match installed APK/OBB sources.");
+                    return true;
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "Unable to read asset copy marker; rebuilding Unity assets.", e);
+            }
+        }
 
         String outputRoot;
         try {
+            if (!outputFolder.isDirectory() && !outputFolder.mkdirs()) {
+                throw new IOException("Failed to create output directory: " + outputFolder.getAbsolutePath());
+            }
             outputRoot = outputFolder.getCanonicalPath() + File.separator;
         } catch (IOException e) {
             Log.e(TAG, "Failed to resolve " + outputFolder, e);
@@ -159,9 +208,11 @@ public class Utilities {
         }
 
         int copied = 0;
+        int obbCount = 0;
         byte[] buffer = new byte[64 * 1024];
-        for (String apk : apks) {
-            try (ZipFile zip = new ZipFile(apk)) {
+        for (File archive : archives) {
+            boolean isObb = archive.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".obb");
+            try (ZipFile zip = new ZipFile(archive)) {
                 Enumeration<? extends ZipEntry> entries = zip.entries();
                 while (entries.hasMoreElements()) {
                     ZipEntry entry = entries.nextElement();
@@ -169,7 +220,10 @@ public class Utilities {
                     if (entry.isDirectory() || !name.startsWith("assets/")) continue;
 
                     File target = new File(outputFolder, name.substring("assets/".length()));
-                    if (!target.getCanonicalPath().startsWith(outputRoot)) continue;
+                    if (!target.getCanonicalPath().startsWith(outputRoot)) {
+                        Log.w(TAG, "Skipping archive entry outside output directory: " + name);
+                        continue;
+                    }
                     if (target.isFile() && target.length() == entry.getSize()) continue;
 
                     File parent = target.getParentFile();
@@ -179,26 +233,26 @@ public class Utilities {
                     try (InputStream in = zip.getInputStream(entry);
                          OutputStream out = new FileOutputStream(target)) {
                         int count;
-                        while ((count = in.read(buffer)) > 0) {
+                        while ((count = in.read(buffer)) != -1) {
                             out.write(buffer, 0, count);
                         }
                     }
                     copied++;
+                    if (isObb) obbCount++;
                 }
             } catch (IOException e) {
-                Log.e(TAG, "Failed to copy Unity Data assets from " + apk, e);
+                Log.e(TAG, "Failed to copy Unity Data assets from " + archive.getAbsolutePath(), e);
                 return false;
             }
         }
 
-        try {
-            if (!marker.createNewFile()) {
-                Log.w(TAG, "Failed to create asset copy marker: " + marker.getAbsolutePath());
-            }
+        try (FileOutputStream out = new FileOutputStream(marker, false)) {
+            out.write(markerContents.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            Log.w(TAG, "Failed to create asset copy marker", e);
+            Log.w(TAG, "Failed to write asset copy marker", e);
         }
-        Log.i(TAG, "Successfully copied " + copied + " Unity Data assets to: " + outputFolder.getAbsolutePath());
+        Log.i(TAG, "Copied " + copied + " Unity assets (" + obbCount
+                + " from OBB archives) to: " + outputFolder.getAbsolutePath());
         return true;
     }
 
@@ -222,8 +276,8 @@ public class Utilities {
     }
 
     public static void extractZipFromInputStream(InputStream inputStream, File OutPutFolder) {
-            try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(inputStream))) {
-                extractZipFromStream(zis, OutPutFolder);
+        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(inputStream))) {
+            extractZipFromStream(zis, OutPutFolder);
         } catch (IOException e) {
             Log.e(TAG, "Failed to extract zip from InputStream!", e);
         }
