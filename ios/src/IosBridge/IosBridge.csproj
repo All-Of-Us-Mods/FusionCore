@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Goes into BepInEx/core: what the adapted DLLs call instead of what iOS does not allow. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><AssemblyName>FusionCoreIosBridge</AssemblyName><RootNamespace>FusionCore.Ios</RootNamespace>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AllowUnsafeBlocks>true</AllowUnsafeBlocks><Version>1.0.0</Version>
+  </PropertyGroup>
+</Project>

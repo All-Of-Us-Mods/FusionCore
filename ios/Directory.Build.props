@@ -1,0 +1,7 @@
+<Project>
+  <!-- DLLs store the path of the folder they were built in; here it becomes /_/ so no data from the computer leaks. -->
+  <PropertyGroup>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

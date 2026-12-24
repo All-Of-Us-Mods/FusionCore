@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Only the types Il2CppInterop refers to when creating a patch. In a real game this DLL comes from the generated interop. -->
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><AssemblyName>Il2Cppmscorlib</AssemblyName><AssemblyVersion>4.0.0.0</AssemblyVersion></PropertyGroup>
+  <ItemGroup><Reference Include="Il2CppInterop.Runtime" HintPath="..\..\..\out\bepinex-android\core\Il2CppInterop.Runtime.dll" Private="false" /></ItemGroup>
+</Project>

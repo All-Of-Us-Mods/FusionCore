@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Imitates a generated interop DLL (what Il2CppInterop creates for a game), pointing to the test engine. -->
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><AssemblyName>TestGame</AssemblyName><Nullable>enable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks><Optimize>true</Optimize></PropertyGroup>
+  <ItemGroup><Reference Include="Il2CppInterop.Runtime" HintPath="..\..\..\out\bepinex-android\core\Il2CppInterop.Runtime.dll" Private="false" /><Reference Include="Il2CppInterop.Common" HintPath="..\..\..\out\bepinex-android\core\Il2CppInterop.Common.dll" Private="false" /><ProjectReference Include="..\TestMscorlib\TestMscorlib.csproj" Private="false" /></ItemGroup>
+</Project>

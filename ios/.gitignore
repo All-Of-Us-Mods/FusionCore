@@ -1,0 +1,10 @@
+bin/
+obj/
+out/
+.tools/
+*.ipa
+*.p12
+*.mobileprovision
+__pycache__/
+.pytest_cache/
+*.user

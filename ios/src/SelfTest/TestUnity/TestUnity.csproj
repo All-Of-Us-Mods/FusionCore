@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Only the two Unity names BepInEx refers to when loading plugins. In a real game they come from the generated interop. -->
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><AssemblyName>UnityEngine.CoreModule</AssemblyName><AssemblyVersion>0.0.0.0</AssemblyVersion></PropertyGroup>
+</Project>

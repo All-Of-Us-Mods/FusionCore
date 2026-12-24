@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The .ipa can only be built on macOS with Xcode (.github/workflows/ios.yml). On Windows you can compile the C# to check it. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework><OutputType>Exe</OutputType><AssemblyName>FusionCoreIOS</AssemblyName><RootNamespace>FusionCore.App</RootNamespace>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion><ApplicationId>com.unityrecomp.fusioncore.ios</ApplicationId>
+    <ApplicationTitle>FusionCoreIOS</ApplicationTitle><ApplicationDisplayVersion>0.1.2</ApplicationDisplayVersion><ApplicationVersion>3</ApplicationVersion>
+    <AppIcon>AppIcon</AppIcon>
+    <!-- Mods use any part of .NET through reflection: nothing can be trimmed, and new code (Harmony) runs in the interpreter. -->
+    <UseMonoRuntime>false</UseMonoRuntime><MtouchLink>None</MtouchLink><DynamicCodeSupport>true</DynamicCodeSupport>
+    <EventSourceSupport>false</EventSourceSupport><InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The frameworks come ready from the scripts, and the symbol names help when reading a crash report. -->
+    <NoSymbolStrip>true</NoSymbolStrip>
+    <!-- Trim warnings: there is no trimming (MtouchLink None). CA1422: APIs that still work on iOS 16, the app's minimum. -->
+    <NoWarn>$(NoWarn);IL2026;IL2075;CA1422</NoWarn>
+    <EnableDefaultBundleResourceItems>false</EnableDefaultBundleResourceItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="ObjCRuntime" />
+    <ProjectReference Include="..\Core\Core.csproj" />
+    <ImageAsset Include="Assets.xcassets\**\*.*" />
+    <BundleResource Include="..\..\packages\BepInEx-ios.zip" LogicalName="engine/BepInEx-ios.zip" Condition="Exists('..\..\packages\BepInEx-ios.zip')" />
+    <BundleResource Include="..\..\packages\selftest\**\*.*" LogicalName="engine/selftest/%(RecursiveDir)%(Filename)%(Extension)" />
+    <NativeReference Include="..\..\out\engine-ios\TestEngine.xcframework" Kind="Framework" Condition="Exists('..\..\out\engine-ios\TestEngine.xcframework')" />
+    <NativeReference Include="..\..\out\fusion\fusion.xcframework" Kind="Framework" Condition="Exists('..\..\out\fusion\fusion.xcframework')" />
+  </ItemGroup>
+</Project>

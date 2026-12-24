@@ -1,0 +1,57 @@
+# Builds FusionCore iOS on a GitHub Mac. It does not sign anything and uses no game files.
+# It only runs when started by hand, and the result stays in a draft release until someone publishes it.
+name: FusionCore iOS
+on:
+  workflow_dispatch:
+    inputs:
+      idroid:
+        description: Apply the iDroid compatibility patch
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: xcode-27
+    permissions:
+      contents: write # only for the draft release with the result
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: ios/global.json
+      - name: Check sources and packages
+        run: |
+          python3 -B tests/verify.py
+          dotnet build src/Core -c Release
+      - name: Build frameworks
+        run: |
+          bash src/Fusion/build.sh
+          bash src/SelfTest/Engine/build.sh
+          (cd out/fusion && ditto -c -k --keepParent fusion.xcframework ../FusionCore-XCFramework.zip)
+      - name: Build and package the app
+        env:
+          IDROID: ${{ inputs.idroid }}
+        run: bash build.sh
+      - id: store
+        name: Store in a draft release (only visible to people with write access)
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tests/store_draft.sh "fusioncore-ios-${GITHUB_SHA::7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" out/FusionCore-iOS.ipa out/FusionCore-XCFramework.zip
+      - name: Fall back to an artifact
+        if: failure() && steps.store.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: FusionCore-iOS
+          path: |
+            ios/out/FusionCore-iOS.ipa
+            ios/out/FusionCore-XCFramework.zip
+          if-no-files-found: error

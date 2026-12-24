@@ -1,5 +1,7 @@
 # Fusion Core
 
+> **Unofficial fork with an experimental iOS port:** see [ios/README.md](ios/README.md). The Android project below is unchanged.
+
 [![](https://dcbadge.limes.pink/api/server/MzufgkERdS)](https://discord.gg/MzufgkERdS)
 
 Unity modding framework for Android IL2CPP games.

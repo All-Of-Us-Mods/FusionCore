@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the real adapted BepInEx on Windows, with the test engine instead of a game. See tests/test_engine.py. -->
+  <PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><AssemblyName>FusionCoreEngineTest</AssemblyName><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\..\src\Core\Core.csproj" /></ItemGroup>
+</Project>

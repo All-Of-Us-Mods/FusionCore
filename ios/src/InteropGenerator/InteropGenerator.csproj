@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on the PC. Uses the Cpp2IL and Il2CppInterop that ship in the app's BepInEx, so the interop matches what it expects. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><AssemblyName>InteropGenerator</AssemblyName><RootNamespace>FusionCore.Generator</RootNamespace>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><RollForward>Major</RollForward><InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>false</ServerGarbageCollection><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Core>$(MSBuildThisFileDirectory)..\..\out\bepinex-android\core\</Core>
+  </PropertyGroup>
+  <ItemGroup><Reference Include="$(Core)*.dll" Exclude="$(Core)Microsoft.CSharp.dll" /></ItemGroup>
+</Project>

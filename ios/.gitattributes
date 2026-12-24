@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.dll binary
+*.zip binary
+*.cmd text eol=crlf
