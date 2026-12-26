@@ -121,7 +121,8 @@ int il2cpp_init_hook(char *domain_name)
         dotNetConfig.entryPointType = "BepInEx.Unity.IL2CPP.FusionCoreEntrypoint";
         dotNetConfig.entryPointMethod = "Start";
         dotNetConfig.IsMono = runtime_config.isIl2Cpp2Mono;
-        // set TMPDIR for MonoMod lib drops
+        // set HOME for MonoMod lib drops (what the fuck monomod); .NET uses TMPDIR
+        setenv("HOME", runtime_config.codeCacheDirectory.c_str(), 1);
         setenv("TMPDIR", runtime_config.codeCacheDirectory.c_str(), 1);
 
         // create AuxFolderPluginList

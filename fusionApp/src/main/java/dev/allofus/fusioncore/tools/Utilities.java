@@ -11,11 +11,16 @@ import android.view.WindowInsets;
 import androidx.annotation.Nullable;
 
 import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -141,20 +146,32 @@ public class Utilities {
     }
 
     public static boolean copyAssets(ApplicationInfo gameInfo, File outputFolder) {
-        File marker = new File(outputFolder, ".fusion_copied");
-        if (marker.isFile()) {
-            return true;
-        }
-
         List<String> apks = new ArrayList<>();
         if (gameInfo.sourceDir != null) apks.add(gameInfo.sourceDir);
         if (gameInfo.splitSourceDirs != null) Collections.addAll(apks, gameInfo.splitSourceDirs);
+        if (apks.isEmpty()) return false;
 
+        File marker = new File(outputFolder, ".fusion_copied");
+        byte[] hash;
         String outputRoot;
         try {
+            hash = hashAssets(apks);
+            if (marker.length() == hash.length) {
+                try (DataInputStream in = new DataInputStream(new FileInputStream(marker))) {
+                    byte[] cached = new byte[hash.length];
+                    in.readFully(cached);
+                    if (MessageDigest.isEqual(hash, cached)) return true;
+                } catch (IOException e) {
+                    Log.w(TAG, "Rebuilding unreadable asset cache", e);
+                }
+            }
+
+            if (!deleteRecursive(outputFolder) || !outputFolder.mkdirs()) {
+                throw new IOException("Cannot reset " + outputFolder);
+            }
             outputRoot = outputFolder.getCanonicalPath() + File.separator;
-        } catch (IOException e) {
-            Log.e(TAG, "Failed to resolve " + outputFolder, e);
+        } catch (IOException | NoSuchAlgorithmException e) {
+            Log.e(TAG, "Failed to prepare asset cache", e);
             return false;
         }
 
@@ -170,7 +187,6 @@ public class Utilities {
 
                     File target = new File(outputFolder, name.substring("assets/".length()));
                     if (!target.getCanonicalPath().startsWith(outputRoot)) continue;
-                    if (target.isFile() && target.length() == entry.getSize()) continue;
 
                     File parent = target.getParentFile();
                     if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
@@ -191,15 +207,31 @@ public class Utilities {
             }
         }
 
-        try {
-            if (!marker.createNewFile()) {
-                Log.w(TAG, "Failed to create asset copy marker: " + marker.getAbsolutePath());
-            }
+        try (FileOutputStream out = new FileOutputStream(marker)) {
+            out.write(hash);
         } catch (IOException e) {
-            Log.w(TAG, "Failed to create asset copy marker", e);
+            Log.e(TAG, "Failed to write asset cache marker", e);
+            return false;
         }
         Log.i(TAG, "Successfully copied " + copied + " Unity Data assets to: " + outputFolder.getAbsolutePath());
         return true;
+    }
+
+    private static byte[] hashAssets(List<String> apks) throws IOException, NoSuchAlgorithmException {
+        MessageDigest hash = MessageDigest.getInstance("SHA-256");
+        for (String apk : apks) {
+            try (ZipFile zip = new ZipFile(apk)) {
+                Enumeration<? extends ZipEntry> entries = zip.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry entry = entries.nextElement();
+                    String name = entry.getName();
+                    if (entry.isDirectory() || !name.startsWith("assets/")) continue;
+                    String record = name + "\0" + entry.getSize() + ":" + entry.getCrc() + "\0";
+                    hash.update(record.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        }
+        return hash.digest();
     }
 
     public static boolean deleteRecursive(File file) {

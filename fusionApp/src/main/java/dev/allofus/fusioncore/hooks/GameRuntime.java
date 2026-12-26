@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.graphics.Insets;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.PersistableBundle;
@@ -13,6 +14,7 @@ import android.os.UserHandle;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
+import android.view.WindowInsets;
 import android.view.ViewGroup;
 
 import java.io.File;
@@ -175,6 +177,21 @@ public final class GameRuntime {
                 InstrumentationHooks.applyTargetOrientation(activity);
                 if (target.hasExtra(InstrumentationHooks.EXTRA_FUSION_CONFIG)) {
                     ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        ViewGroup content = decor.findViewById(android.R.id.content);
+                        int paddingTop = content.getPaddingTop();
+                        int captionBar = WindowInsets.Type.captionBar();
+                        decor.setOnApplyWindowInsetsListener((view, insets) -> {
+                            int caption = insets.getInsets(captionBar).top;
+                            content.setPadding(content.getPaddingLeft(), paddingTop + caption,
+                                    content.getPaddingRight(), content.getPaddingBottom());
+                            if (caption == 0) return view.onApplyWindowInsets(insets);
+                            return view.onApplyWindowInsets(new WindowInsets.Builder(insets)
+                                    .setInsets(captionBar, Insets.NONE)
+                                    .setInsetsIgnoringVisibility(captionBar, Insets.NONE)
+                                    .build());
+                        });
+                    }
                     Context loadingTheme = new ContextThemeWrapper(fusionBase, androidx.appcompat.R.style.Theme_AppCompat);
                     decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));
                 }
